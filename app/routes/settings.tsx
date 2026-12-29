@@ -10,13 +10,19 @@ import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
 import { Textarea } from "~/components/ui/textarea";
-import { UserRole, RefundRequestStatus, RefundStatus, users } from "~/db/schema";
+import {
+  UserRole,
+  RefundStatus,
+  users,
+  courses,
+  purchases,
+  refunds,
+} from "~/db/schema";
 import { AlertTriangle } from "lucide-react";
 import { data, isRouteErrorResponse, Link } from "react-router";
 import { db } from "~/db";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { formatPrice } from "~/lib/utils";
-import { getActiveRefundRequestsForLearner } from "~/lib/refunds.server";
 
 const settingsSchema = z.object({
   name: z.string().trim().min(1, "Name cannot be empty."),
@@ -49,7 +55,25 @@ export async function loader({ request }: Route.LoaderArgs) {
     throw data("User not found.", { status: 404 });
   }
 
-  const refundRequests = getActiveRefundRequestsForLearner(currentUserId);
+  const openRefundRequests = db
+    .select({
+      id: refunds.id,
+      courseTitle: courses.title,
+      courseSlug: courses.slug,
+      amountPaid: purchases.amountPaid,
+      reason: refunds.reason,
+      requestedAt: refunds.requestedAt,
+    })
+    .from(refunds)
+    .innerJoin(purchases, eq(refunds.purchaseId, purchases.id))
+    .innerJoin(courses, eq(purchases.courseId, courses.id))
+    .where(
+      and(
+        eq(purchases.userId, currentUserId),
+        eq(refunds.status, RefundStatus.Open)
+      )
+    )
+    .all();
 
   return {
     user: {
@@ -59,7 +83,7 @@ export async function loader({ request }: Route.LoaderArgs) {
       bio: currentUser.bio,
       role: currentUser.role,
     },
-    refundRequests,
+    openRefundRequests,
   };
 }
 
@@ -98,10 +122,7 @@ export async function action({ request }: Route.ActionArgs) {
 }
 
 export default function Settings({ loaderData }: Route.ComponentProps) {
-  const { user, refundRequests } = loaderData;
-  const openCount = refundRequests.filter(
-    (request) => request.status === RefundRequestStatus.Open
-  ).length;
+  const { user, openRefundRequests } = loaderData;
   const fetcher = useFetcher();
   const nameInputRef = useRef<HTMLInputElement>(null);
 
@@ -188,86 +209,41 @@ export default function Settings({ loaderData }: Route.ComponentProps) {
         </CardContent>
       </Card>
 
-      {refundRequests.length > 0 && (
+      {openRefundRequests.length > 0 && (
         <Card className="mt-8 max-w-md">
           <CardHeader>
             <h2 className="text-lg font-semibold">Refund Requests</h2>
-            {openCount > 0 && (
-              <p className="text-sm text-muted-foreground">
-                {openCount === 1
-                  ? "One refund request is waiting on us."
-                  : `${openCount} refund requests are waiting on us.`}
-              </p>
-            )}
+            <p className="text-sm text-muted-foreground">
+              {openRefundRequests.length === 1
+                ? "One refund request is waiting on us."
+                : `${openRefundRequests.length} refund requests are waiting on us.`}
+            </p>
           </CardHeader>
           <CardContent className="space-y-4">
-            {refundRequests.map((request) => (
-              <div key={request.id} className="rounded-md border p-3">
+            {openRefundRequests.map((refundRequest) => (
+              <div key={refundRequest.id} className="rounded-md border p-3">
                 <div className="flex items-start justify-between gap-3">
                   <Link
-                    to={`/courses/${request.courseSlug}`}
+                    to={`/courses/${refundRequest.courseSlug}`}
                     className="font-medium hover:underline"
                   >
-                    {request.courseTitle}
+                    {refundRequest.courseTitle}
                   </Link>
-                  <RefundRequestBadge
-                    status={request.status}
-                    refundStatus={request.refundStatus}
-                  />
+                  <span className="shrink-0 rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-900/30 dark:text-amber-300">
+                    Open
+                  </span>
                 </div>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  {formatPrice(request.amountPaid)} · raised{" "}
-                  {new Date(request.requestedAt).toLocaleDateString()}
+                  {formatPrice(refundRequest.amountPaid)} · raised{" "}
+                  {new Date(refundRequest.requestedAt).toLocaleDateString()}
                 </p>
-                <p className="mt-2 text-sm">{request.reason}</p>
+                <p className="mt-2 text-sm">{refundRequest.reason}</p>
               </div>
             ))}
           </CardContent>
         </Card>
       )}
     </div>
-  );
-}
-
-const badgeStyles = {
-  amber:
-    "bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300",
-  green:
-    "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300",
-  red: "bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300",
-};
-
-function refundRequestBadge(
-  status: RefundRequestStatus,
-  refundStatus: RefundStatus | null
-): { label: string; tone: keyof typeof badgeStyles } {
-  if (status === RefundRequestStatus.Open || refundStatus === null) {
-    return { label: "Open", tone: "amber" };
-  }
-  switch (refundStatus) {
-    case RefundStatus.Pending:
-      return { label: "Refund pending", tone: "amber" };
-    case RefundStatus.Issued:
-      return { label: "Refund issued", tone: "green" };
-    case RefundStatus.Failed:
-      return { label: "Refund failed", tone: "red" };
-  }
-}
-
-function RefundRequestBadge({
-  status,
-  refundStatus,
-}: {
-  status: RefundRequestStatus;
-  refundStatus: RefundStatus | null;
-}) {
-  const { label, tone } = refundRequestBadge(status, refundStatus);
-  return (
-    <span
-      className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium ${badgeStyles[tone]}`}
-    >
-      {label}
-    </span>
   );
 }
 

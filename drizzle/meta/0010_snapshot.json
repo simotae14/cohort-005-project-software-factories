@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "90e0de50-3113-4132-99c7-b8d67ac08ac4",
+  "id": "bbe49cdc-023b-49e7-bf7d-6cd92deac1b7",
   "prevId": "c9d21c71-b440-49a7-997b-a837eac0accd",
   "tables": {
     "categories": {
@@ -1238,8 +1238,8 @@
       "uniqueConstraints": {},
       "checkConstraints": {}
     },
-    "refund_requests": {
-      "name": "refund_requests",
+    "refunds": {
+      "name": "refunds",
       "columns": {
         "id": {
           "name": "id",
@@ -1270,6 +1270,13 @@
           "notNull": true,
           "autoincrement": false
         },
+        "amount_refunded": {
+          "name": "amount_refunded",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "requested_at": {
           "name": "requested_at",
           "type": "text",
@@ -1277,15 +1284,15 @@
           "notNull": true,
           "autoincrement": false
         },
-        "decided_at": {
-          "name": "decided_at",
+        "resolved_at": {
+          "name": "resolved_at",
           "type": "text",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
         },
-        "decided_by_user_id": {
-          "name": "decided_by_user_id",
+        "resolved_by_user_id": {
+          "name": "resolved_by_user_id",
           "type": "integer",
           "primaryKey": false,
           "notNull": false,
@@ -1293,8 +1300,8 @@
         }
       },
       "indexes": {
-        "refund_requests_purchase_idx": {
-          "name": "refund_requests_purchase_idx",
+        "refunds_purchase_idx": {
+          "name": "refunds_purchase_idx",
           "columns": [
             "purchase_id"
           ],
@@ -1302,9 +1309,9 @@
         }
       },
       "foreignKeys": {
-        "refund_requests_purchase_id_purchases_id_fk": {
-          "name": "refund_requests_purchase_id_purchases_id_fk",
-          "tableFrom": "refund_requests",
+        "refunds_purchase_id_purchases_id_fk": {
+          "name": "refunds_purchase_id_purchases_id_fk",
+          "tableFrom": "refunds",
           "tableTo": "purchases",
           "columnsFrom": [
             "purchase_id"
@@ -1315,87 +1322,12 @@
           "onDelete": "no action",
           "onUpdate": "no action"
         },
-        "refund_requests_decided_by_user_id_users_id_fk": {
-          "name": "refund_requests_decided_by_user_id_users_id_fk",
-          "tableFrom": "refund_requests",
+        "refunds_resolved_by_user_id_users_id_fk": {
+          "name": "refunds_resolved_by_user_id_users_id_fk",
+          "tableFrom": "refunds",
           "tableTo": "users",
           "columnsFrom": [
-            "decided_by_user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {}
-    },
-    "refunds": {
-      "name": "refunds",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "integer",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": true
-        },
-        "refund_request_id": {
-          "name": "refund_request_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "amount": {
-          "name": "amount",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "'pending'"
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "status_changed_at": {
-          "name": "status_changed_at",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "refunds_refund_request_id_unique": {
-          "name": "refunds_refund_request_id_unique",
-          "columns": [
-            "refund_request_id"
-          ],
-          "isUnique": true
-        }
-      },
-      "foreignKeys": {
-        "refunds_refund_request_id_refund_requests_id_fk": {
-          "name": "refunds_refund_request_id_refund_requests_id_fk",
-          "tableFrom": "refunds",
-          "tableTo": "refund_requests",
-          "columnsFrom": [
-            "refund_request_id"
+            "resolved_by_user_id"
           ],
           "columnsTo": [
             "id"

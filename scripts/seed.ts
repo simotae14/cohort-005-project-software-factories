@@ -1,16 +1,5 @@
 import Database from "better-sqlite3";
-import {
-  and,
-  desc,
-  eq,
-  gte,
-  isNotNull,
-  isNull,
-  ne,
-  notExists,
-  sql,
-  type SQL,
-} from "drizzle-orm";
+import { eq, gte, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/better-sqlite3";
 import type { SQLiteTable } from "drizzle-orm/sqlite-core";
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
@@ -21,9 +10,8 @@ import {
   UserRole,
   CourseStatus,
   LessonProgressStatus,
-  QuestionType,
-  RefundRequestStatus,
   RefundStatus,
+  QuestionType,
   TeamMemberRole,
 } from "../app/db/schema";
 
@@ -90,7 +78,6 @@ async function seed() {
     DROP TABLE IF EXISTS team_members;
     DROP TABLE IF EXISTS teams;
     DROP TABLE IF EXISTS refunds;
-    DROP TABLE IF EXISTS refund_requests;
     DROP TABLE IF EXISTS purchases;
     DROP TABLE IF EXISTS enrollments;
     DROP TABLE IF EXISTS lessons;
@@ -2737,13 +2724,12 @@ This course is still in draft while the cluster examples are rewritten against t
     []
   );
 
-  // ─── Liam's Purchase ───
-  // One learner part-way through a recent purchase, with no request raised, so
-  // the course page offers "Request a refund". The dates count back from
+  // ─── Liam's Refund Request ───
+  // One learner with an Open Refund Request. The dates count back from
   // today, so the fourteen-day refund window is still open whenever you seed.
 
   const liam = studentByEmail("liam@example.com");
-  db
+  const [liamPurchase] = db
     .insert(schema.purchases)
     .values({
       userId: liam.id,
@@ -2752,7 +2738,8 @@ This course is still in draft while the cluster examples are rewritten against t
       country: null,
       createdAt: daysAgo(9),
     })
-    .run();
+    .returning()
+    .all();
   db.insert(schema.enrollments)
     .values({
       userId: liam.id,
@@ -2785,84 +2772,16 @@ This course is still in draft while the cluster examples are rewritten against t
       updatedAt: daysAgo(6),
     })
     .run();
-
-  // ─── Refund Requests ───
-  // One of each, on the most recent single-seat purchases other than Liam's,
-  // so the admin Refunds page and the learners' Settings pages have something
-  // to show: an Open request, an Approved one whose Refund is Pending, and a
-  // Declined one.
-
-  const refundablePurchases = db
-    .select()
-    .from(schema.purchases)
-    .where(
-      and(
-        ne(schema.purchases.userId, liam.id),
-        notExists(
-          db
-            .select({ id: schema.coupons.id })
-            .from(schema.coupons)
-            .where(eq(schema.coupons.purchaseId, schema.purchases.id))
-        )
-      )
-    )
-    .orderBy(desc(schema.purchases.createdAt))
-    .limit(3)
-    .all();
-
-  const [openPurchase, approvedPurchase, declinedPurchase] = refundablePurchases;
-  if (!openPurchase || !approvedPurchase || !declinedPurchase) {
-    throw new Error("The seed needs three single-seat purchases for refunds.");
-  }
-
-  function dayAfter(iso: string, days: number) {
-    const when = new Date(iso);
-    when.setDate(when.getDate() + days);
-    return when.toISOString();
-  }
-
-  db.insert(schema.refundRequests)
-    .values({
-      purchaseId: openPurchase.id,
-      status: RefundRequestStatus.Open,
-      reason: "The course moves faster than I expected for a beginner.",
-      requestedAt: dayAfter(openPurchase.createdAt, 1),
-    })
-    .run();
-
-  const approvedRequest = db
-    .insert(schema.refundRequests)
-    .values({
-      purchaseId: approvedPurchase.id,
-      status: RefundRequestStatus.Approved,
-      reason: "I bought this twice by mistake on another account.",
-      requestedAt: dayAfter(approvedPurchase.createdAt, 1),
-      decidedAt: dayAfter(approvedPurchase.createdAt, 2),
-      decidedByUserId: admin.id,
-    })
-    .returning()
-    .get();
-
   db.insert(schema.refunds)
     .values({
-      refundRequestId: approvedRequest.id,
-      amount: approvedPurchase.amountPaid,
-      status: RefundStatus.Pending,
-      createdAt: dayAfter(approvedPurchase.createdAt, 2),
-      statusChangedAt: dayAfter(approvedPurchase.createdAt, 2),
+      purchaseId: liamPurchase.id,
+      status: RefundStatus.Open,
+      reason: "Bought the wrong one, I meant the advanced course.",
+      requestedAt: daysAgo(4),
     })
     .run();
 
-  db.insert(schema.refundRequests)
-    .values({
-      purchaseId: declinedPurchase.id,
-      status: RefundRequestStatus.Declined,
-      reason: "I finished it and did not learn much new.",
-      requestedAt: dayAfter(declinedPurchase.createdAt, 3),
-      decidedAt: dayAfter(declinedPurchase.createdAt, 4),
-      decidedByUserId: admin.id,
-    })
-    .run();
+  console.log("Created Liam's Refund Request.");
 
   // ─── Flush watch events ───
   // Batched: the heartbeat makes these by far the largest table, and one
@@ -2914,9 +2833,6 @@ This course is still in draft while the cluster examples are rewritten against t
   );
   console.log(
     `  Purchases: ${countRows(schema.purchases)} (${countRows(schema.purchases, gte(schema.purchases.createdAt, sevenDaysAgo))} in the last 7 days), spanning ${historyDays} days`
-  );
-  console.log(
-    `  Refund requests: ${countRows(schema.refundRequests)} (${countRows(schema.refundRequests, eq(schema.refundRequests.status, RefundRequestStatus.Open))} open), refunds: ${countRows(schema.refunds)}`
   );
   console.log(
     `  Teams: ${countRows(schema.teams)}, coupons: ${countRows(schema.coupons)} (${countRows(schema.coupons, isNotNull(schema.coupons.redeemedByUserId))} redeemed)`

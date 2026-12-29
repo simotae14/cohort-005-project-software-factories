@@ -1,34 +1,36 @@
 # Cadence
 
-Cadence is a course platform where learners buy courses from instructors. This glossary covers the language around buying courses and getting money back.
+Cadence sells video courses to learners. This glossary covers the language around getting money back after a purchase.
 
 ## Language
 
-### Money back
+### Refunds
 
 **Refund Request**:
-A learner's ask for a **Refund** on one of their purchases, given with a reason in their own words. A purchase can have only one Refund Request that is not **Declined**. A new one may be raised only after a decline.
-_Avoid_: Refund (for the ask itself), cancellation, reversal, chargeback
+A learner's ask, with their reason, to get back what they paid for a purchase. The team approves or declines it. One purchase can have several Refund Requests over time, but only one can be undecided at once.
+_Avoid_: Refund (for the ask itself), Cancellation, Reversal, Chargeback
 
-**Open**:
-A **Refund Request** that is waiting for staff to approve or decline it.
-_Avoid_: Pending, requested
+**Open Refund Request**:
+A Refund Request the team hasn't decided yet.
+_Avoid_: Pending, Requested, Awaiting review
 
-**Approved**:
-A **Refund Request** that staff have accepted. Approving it creates a **Refund**, and the request stays Approved whatever happens to that Refund.
+**Approved Refund Request**:
+A Refund Request the team has accepted. Approving it is what leads to a Refund.
 
-**Declined**:
-A **Refund Request** that staff have turned down. No **Refund** exists for it.
+**Declined Refund Request**:
+A Refund Request the team has turned down. It has no Refund, and the learner may raise a new Refund Request.
 
 **Refund**:
-Money given back to a learner for a purchase, always the full amount they paid. Every Refund comes from an **Approved** **Refund Request**, and each Approved request has exactly one Refund.
-_Avoid_: Reversal, chargeback
+The money returned to a learner after their Refund Request is approved. It is always the full amount they paid. A declined Refund Request has no Refund.
+_Avoid_: Reversal, Chargeback, Cancellation
 
 **Pending Refund**:
-A **Refund** whose money the payment processor has not yet confirmed as moved. "Pending" applies only to a Refund, never to a **Refund Request**.
+A Refund the team has approved where the money hasn't been confirmed as sent yet.
+_Avoid_: Pending (for a Refund Request awaiting review)
 
 **Issued Refund**:
-A **Refund** whose money the payment processor has confirmed as moved back to the learner.
+A Refund where the money has been confirmed as sent back to the learner.
+_Avoid_: Completed, Paid out
 
 **Failed Refund**:
-A **Refund** whose money the payment processor could not move back to the learner. Staff retry the same Refund, which makes it a **Pending Refund** again.
+A Refund where the money couldn't be sent. The Refund Request stays approved, because the decision hasn't changed.

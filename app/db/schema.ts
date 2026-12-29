@@ -31,16 +31,10 @@ export enum QuestionType {
   TrueFalse = "true_false",
 }
 
-export enum RefundRequestStatus {
+export enum RefundStatus {
   Open = "open",
   Approved = "approved",
   Declined = "declined",
-}
-
-export enum RefundStatus {
-  Pending = "pending",
-  Issued = "issued",
-  Failed = "failed",
 }
 
 export enum TeamMemberRole {
@@ -235,10 +229,8 @@ export const purchases = sqliteTable(
   (table) => [index("purchases_course_idx").on(table.courseId)]
 );
 
-// A learner's ask for their money back. Staff approve or decline it; an
-// approval creates exactly one Refund, and the request stays Approved after.
-export const refundRequests = sqliteTable(
-  "refund_requests",
+export const refunds = sqliteTable(
+  "refunds",
   {
     id: integer("id").primaryKey({ autoIncrement: true }),
     purchaseId: integer("purchase_id")
@@ -246,40 +238,20 @@ export const refundRequests = sqliteTable(
       .references(() => purchases.id),
     status: text("status")
       .notNull()
-      .$type<RefundRequestStatus>()
-      .default(RefundRequestStatus.Open),
+      .$type<RefundStatus>()
+      .default(RefundStatus.Open),
     // The learner's own words, in the box on the course page.
     reason: text("reason").notNull(),
+    // Null until someone approves — a declined request refunds nothing.
+    amountRefunded: integer("amount_refunded"),
     requestedAt: text("requested_at")
       .notNull()
       .$defaultFn(() => new Date().toISOString()),
-    decidedAt: text("decided_at"),
-    decidedByUserId: integer("decided_by_user_id").references(() => users.id),
+    resolvedAt: text("resolved_at"),
+    resolvedByUserId: integer("resolved_by_user_id").references(() => users.id),
   },
-  (table) => [index("refund_requests_purchase_idx").on(table.purchaseId)]
+  (table) => [index("refunds_purchase_idx").on(table.purchaseId)]
 );
-
-// The money going back. Created Pending when a request is approved; the
-// processor confirms it Issued, or it Failed and staff retry the same row.
-export const refunds = sqliteTable("refunds", {
-  id: integer("id").primaryKey({ autoIncrement: true }),
-  refundRequestId: integer("refund_request_id")
-    .notNull()
-    .unique()
-    .references(() => refundRequests.id),
-  // Always the full amount paid for the purchase.
-  amount: integer("amount").notNull(),
-  status: text("status")
-    .notNull()
-    .$type<RefundStatus>()
-    .default(RefundStatus.Pending),
-  createdAt: text("created_at")
-    .notNull()
-    .$defaultFn(() => new Date().toISOString()),
-  statusChangedAt: text("status_changed_at")
-    .notNull()
-    .$defaultFn(() => new Date().toISOString()),
-});
 
 export const teams = sqliteTable("teams", {
   id: integer("id").primaryKey({ autoIncrement: true }),
