@@ -92,3 +92,31 @@ A Refund where the money couldn't be sent. The Refund Request stays approved, be
 **Watch Limit**:
 The amount of Watched time on a course past which a Student can no longer get a Refund, because they've had the course.
 _Avoid_: Watch cap, Viewing threshold
+
+### Discussions
+
+**Discussion Question**:
+A top-level comment someone posts on a lesson for others to answer.
+_Avoid_: Question (clashes with quiz questions), Comment, Thread
+
+**Discussion Reply**:
+A comment posted in answer to a **Discussion Question**.
+_Avoid_: Reply (on its own), Answer, Comment
+
+### Notifications
+
+**Notification**:
+A short note Cadence sends one person to tell them something happened that concerns them, such as a Refund Request being decided.
+_Avoid_: Alert, Message, Feed item
+
+**Notification Feed**:
+The place inside Cadence where a person sees their Notifications.
+_Avoid_: Inbox, Activity feed, Notification centre
+
+**Notification Preference**:
+A person's choice to get or not get one kind of Notification, or just its email. Some Notifications, such as a Refund Request being decided, can't be turned off.
+_Avoid_: Subscription, Opt-out, Notification setting
+
+**Notification Outbox**:
+The **Notifications** Cadence has committed to send but not yet handed over for delivery. A **Notification** enters it at the same moment as the change it reports, so a delivery outage delays it but never loses it.
+_Avoid_: Outbox (on its own), Queue, File transport (the dev stand-in that writes Notifications to a folder instead of sending them, which is a different thing)
