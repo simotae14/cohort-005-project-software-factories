@@ -1,0 +1,112 @@
+<!doctype html>
+<!-- PROTOTYPE — throwaway Knock spike. Served by server.mjs. -->
+<html>
+<head>
+<meta charset="utf-8" />
+<title>PROTOTYPE · Knock headless feed spike</title>
+<style>
+  body { font: 15px/1.5 system-ui, sans-serif; max-width: 860px; margin: 2rem auto; padding: 0 1rem; color: #222; }
+  h1 { font-size: 1.3rem; } .q { background: #f4f4f8; padding: .75rem 1rem; border-radius: 8px; }
+  button { font: inherit; padding: .35rem .8rem; margin: .2rem; border: 1px solid #4b4bd6; background: #fff; color: #4b4bd6; border-radius: 6px; cursor: pointer; }
+  button:hover { background: #4b4bd6; color: #fff; }
+  .item { border: 1px solid #ddd; border-radius: 8px; padding: .6rem .9rem; margin: .5rem 0; }
+  .unread { border-left: 4px solid #4b4bd6; } .meta { color: #777; font-size: 13px; }
+  pre { background: #111; color: #ddd; padding: .8rem; border-radius: 8px; max-height: 320px; overflow: auto; font-size: 12px; }
+  .stats span { margin-right: 1.2rem; }
+</style>
+</head>
+<body>
+<h1>PROTOTYPE · Does Knock's headless API carry a Cadence Notification end to end?</h1>
+<p class="q">Trigger a Notification from the server → it appears in this hand-built Notification Feed in real time (no reload) → mark it read. The server signs the user token; the browser only holds the public key and that token.</p>
+
+<p>User: <input id="user" value="spike-student" /> <button id="connect">Connect as this person</button> <span id="auth"></span></p>
+<div>
+  <button data-wf="refund-request-decided">Trigger: Refund Request decided</button>
+  <button data-wf="discussion-reply">Trigger: Discussion Reply (staff, "true" string)</button>
+  <button id="reply-bool">Trigger: Discussion Reply (staff, boolean true)</button>
+  <button id="reply-false">Trigger: Discussion Reply (not staff)</button>
+</div>
+<div>
+  <button id="read-all">Mark all read</button>
+  <button id="msgs">Show messages Knock made (per channel)</button>
+  <button id="short-token">Reconnect with a 30s token (expiry/refresh test)</button>
+</div>
+
+<p class="stats"><span id="unread">unread: –</span><span id="unseen">unseen: –</span><span id="socket">socket: –</span><span id="latency">last arrival: –</span></p>
+<div id="feed"></div>
+<h3>Log</h3>
+<pre id="log"></pre>
+
+<script type="module">
+import Knock from "https://esm.sh/@knocklabs/client@0.23.1";
+
+const $ = (s) => document.querySelector(s);
+const log = (...a) => { $("#log").textContent = `${new Date().toISOString().slice(11, 23)} ${a.map((x) => typeof x === "string" ? x : JSON.stringify(x, null, 1)).join(" ")}\n` + $("#log").textContent; };
+let knock, feed, lastTrigger = null, cfg;
+
+async function getToken(user, ttl) {
+  const r = await fetch(`/token?user=${encodeURIComponent(user)}&ttl=${ttl}`).then((r) => r.json());
+  log("server signed token + identified user", r.identify);
+  return r;
+}
+
+async function connect(ttl = 3600) {
+  const user = $("#user").value;
+  if (knock) knock.teardown();
+  cfg = await getToken(user, ttl);
+  knock = new Knock(cfg.pk, { host: cfg.api });
+  knock.authenticate(user, cfg.token, {
+    timeBeforeExpirationInMs: 10_000,
+    onUserTokenExpiring: async () => { log("token expiring → fetching a fresh one"); return (await getToken(user, ttl)).token; },
+  });
+  feed = knock.feeds.initialize(cfg.feed, { archived: "exclude", page_size: 20 });
+  feed.on("items.received.realtime", ({ items }) => {
+    const ms = lastTrigger ? Date.now() - lastTrigger : null;
+    $("#latency").textContent = `last arrival: ${ms ?? "?"} ms after trigger click`;
+    log("REALTIME items received", items.map((i) => i.source.key), ms != null ? `${ms}ms` : "");
+  });
+  feed.on("items.*", (e) => log("feed event", e?.event ?? ""));
+  feed.store.subscribe(render);
+  feed.listenForUpdates();
+  const r = await feed.fetch();
+  log("initial fetch", r?.status);
+  $("#auth").textContent = `authenticated as ${user} (token ttl ${ttl}s)`;
+  setInterval(() => { $("#socket").textContent = `socket: ${knock.client?.().socket?.isConnected?.() ? "connected" : "?"}`; }, 1000);
+}
+
+function render(state) {
+  $("#unread").textContent = `unread: ${state.metadata.unread_count}`;
+  $("#unseen").textContent = `unseen: ${state.metadata.unseen_count}`;
+  $("#feed").innerHTML = "";
+  for (const item of state.items) {
+    const body = item.blocks.find((b) => b.name === "body");
+    const div = document.createElement("div");
+    div.className = "item" + (item.read_at ? "" : " unread");
+    div.innerHTML = `${body?.rendered ?? "(no body)"}<div class="meta">${item.source.key} · ${new Date(item.inserted_at).toLocaleTimeString()} · ${item.read_at ? "read" : "unread"} · action_url: ${item.data?.action_url ?? "(in blocks)"}</div>`;
+    if (!item.read_at) {
+      const b = document.createElement("button");
+      b.textContent = "Mark read";
+      b.onclick = async () => log("markAsRead →", (await feed.markAsRead(item))?.map((m) => m.read_at));
+      div.append(b);
+    }
+    $("#feed").append(div);
+  }
+}
+
+async function trigger(workflow, data) {
+  lastTrigger = Date.now();
+  const r = await fetch("/trigger", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ workflow, user: $("#user").value, data }) }).then((r) => r.json());
+  log(`trigger ${workflow}`, { status: r.status, ms: r.ms, json: r.json });
+}
+const reply = (staff) => ({ replier_name: "Ada Instructor", lesson_title: "Lesson 1", reply_excerpt: "Here's the answer…", course_slug: "spike-course", lesson_id: "1", reply_from_staff: staff });
+
+$("#connect").onclick = () => connect();
+$("#short-token").onclick = () => connect(30);
+document.querySelectorAll("[data-wf]").forEach((b) => (b.onclick = () => trigger(b.dataset.wf)));
+$("#reply-bool").onclick = () => trigger("discussion-reply", reply(true));
+$("#reply-false").onclick = () => trigger("discussion-reply", reply(false));
+$("#read-all").onclick = async () => log("markAllAsRead →", await feed.markAllAsRead());
+$("#msgs").onclick = async () => log("messages", await fetch(`/messages?user=${encodeURIComponent($("#user").value)}`).then((r) => r.json()));
+</script>
+</body>
+</html>

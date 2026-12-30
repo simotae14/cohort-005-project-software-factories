@@ -1,0 +1,33 @@
+import { createRequire } from "node:module";
+const require = createRequire("/tmp/knockclient/");
+globalThis.WebSocket ??= require("ws"); globalThis.window = globalThis;
+const Knock = require("@knocklabs/client").default;
+const B = "http://localhost:4545", user = "spike-student";
+const cfg = await fetch(`${B}/token?user=${user}`).then(r => r.json());
+const knock = new Knock(cfg.pk, { host: cfg.api, disconnectOnPageHidden: false, logLevel: "debug" });
+knock.authenticate(user, cfg.token);
+const feed = knock.feeds.initialize(cfg.feed, { archived: "exclude" });
+let t0;
+const arrived = new Promise(res => feed.on("items.received.realtime", ({ items }) => res({ ms: Date.now() - t0, items })));
+feed.listenForUpdates();
+const f = await feed.fetch();
+console.log("initial fetch", f.status, "items", feed.getState().items.length, "meta", feed.getState().metadata);
+await new Promise(r => setTimeout(r, 1500)); // let socket join
+t0 = Date.now();
+const tr = await fetch(`${B}/trigger`, { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({ workflow: "refund-request-decided", user }) }).then(r => r.json());
+console.log("trigger", tr.status, tr.ms + "ms", tr.json);
+const got = await Promise.race([arrived, new Promise(r => setTimeout(() => r("TIMEOUT 20s"), 20000))]);
+if (typeof got === "string") { console.log(got); process.exit(1); }
+console.log("REALTIME arrival", got.ms + "ms after trigger", got.items.map(i => i.source.key));
+const item = feed.getState().items[0];
+console.log("item", { id: item.id, key: item.source.key, read_at: item.read_at, body: item.blocks.find(b=>b.name==="body")?.rendered, action_url: item.blocks.find(b=>b.name==="action_url")?.rendered, data: item.data, actors: item.actors });
+console.log("meta before read", feed.getState().metadata);
+const m = await feed.markAsRead(item);
+console.log("markAsRead read_at", m?.[0]?.read_at);
+await feed.fetch();
+console.log("meta after refetch", feed.getState().metadata, "first read_at", feed.getState().items[0].read_at);
+const all = await feed.markAllAsRead();
+console.log("markAllAsRead", all);
+await new Promise(r => setTimeout(r, 2000)); await feed.fetch();
+console.log("meta after mark-all", feed.getState().metadata);
+knock.teardown(); process.exit(0);
