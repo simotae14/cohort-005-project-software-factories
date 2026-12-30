@@ -3,6 +3,16 @@ import type { Route } from "./+types/layout.app";
 import { Sidebar } from "~/components/sidebar";
 import { DevUI } from "~/components/dev-ui";
 import { Toaster } from "sonner";
+import { PrototypeSwitcher } from "~/components/prototype-switcher";
+import {
+  FakeFeedProvider,
+  SwitcherExtras,
+  VARIANTS,
+  VariantABell,
+  VariantBNavItem,
+  VariantCFooterBell,
+  usePrototypeVariant,
+} from "~/components/notification-feed.prototype";
 import { getCurrentUserId, getDevCountry } from "~/lib/session";
 import { getCountryTierInfo, COUNTRIES } from "~/lib/ppp";
 import { eq, and, or, sql, desc } from "drizzle-orm";
@@ -228,11 +238,41 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
   } = loaderData;
 
   return (
+    <FakeFeedProvider>
+      <AppShell
+        users={users}
+        currentUser={currentUser}
+        recentCourses={recentCourses}
+        devCountry={devCountry}
+        countryTierInfo={countryTierInfo}
+        countries={countries}
+        isTeamAdmin={userIsTeamAdmin}
+      />
+    </FakeFeedProvider>
+  );
+}
+
+// PROTOTYPE: AppShell exists only so the Notification Feed variants can read the fake feed context.
+function AppShell({
+  users,
+  currentUser,
+  recentCourses,
+  devCountry,
+  countryTierInfo,
+  countries,
+  isTeamAdmin: userIsTeamAdmin,
+}: Route.ComponentProps["loaderData"]) {
+  const variant = usePrototypeVariant();
+  const signedIn = !!currentUser;
+  return (
     <div className="flex h-screen overflow-hidden">
       <Sidebar
         currentUser={currentUser}
         recentCourses={recentCourses}
         isTeamAdmin={userIsTeamAdmin}
+        headerSlot={signedIn && variant === "A" ? <VariantABell /> : null}
+        navSlot={signedIn && variant === "B" ? <VariantBNavItem /> : null}
+        footerSlot={signedIn && variant === "C" ? <VariantCFooterBell /> : null}
       />
       <main className="flex-1 overflow-y-auto">
         <Outlet />
@@ -245,6 +285,7 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
         countries={countries}
       />
       <Toaster position="bottom-right" richColors closeButton />
+      <PrototypeSwitcher variants={VARIANTS} extra={<SwitcherExtras />} />
     </div>
   );
 }
