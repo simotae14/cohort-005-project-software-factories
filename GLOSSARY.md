@@ -58,6 +58,13 @@ A Seat no Student has claimed yet.
 **Claimed Seat**:
 A Seat a Student has claimed. It belongs to that Student, so a Team Licence with any Claimed Seat can't be refunded.
 
+**Purchasing-Power Discount**:
+A lower price for a course, set by the country the buyer pays from.
+_Avoid_: PPP, Regional pricing, Discounted purchase
+
+**Full Price**:
+A course's price with no **Purchasing-Power Discount**.
+
 ### Refunds
 
 **Refund Request**:

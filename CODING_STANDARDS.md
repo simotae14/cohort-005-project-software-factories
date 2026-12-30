@@ -23,3 +23,17 @@ is a lie the type checker believes.
 Both switch the type checker off at the exact point you are least sure. If a
 value can be missing, narrow it with a check. If you cannot name the type,
 the shape is wrong — fix the shape.
+
+## Store money as integer cents
+
+Every amount of money is a whole number of cents in an `integer` column.
+Only `formatPrice(cents)` turns it into dollars for the screen. Work
+discounts out in cents and round once, with `Math.round`.
+
+## Take icons from `lucide-react`
+
+It matches the shadcn/ui components. Do not add a second icon library.
+
+## Format with Prettier, and leave `.prettierrc` alone
+
+Nobody changes the settings to suit their own taste.
