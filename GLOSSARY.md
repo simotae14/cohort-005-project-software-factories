@@ -112,3 +112,11 @@ _Avoid_: Alert, Message, Activity
 **Notification Feed**:
 The place inside Cadence where a person sees their Notifications.
 _Avoid_: Inbox, Activity feed
+
+**Notification Preference**:
+A person's choice to get or not get one kind of Notification, or just its email. Some Notifications, such as a Refund Request being decided, can't be turned off.
+_Avoid_: Subscription, Opt-out, Notification setting
+
+**Notification Outbox**:
+The **Notifications** Cadence has committed to send but not yet handed over for delivery. A **Notification** enters it at the same moment as the change it reports, so a delivery outage delays it but never loses it.
+_Avoid_: Outbox (on its own), Queue, File transport (the dev stand-in that writes Notifications to a folder instead of sending them, which is a different thing)
